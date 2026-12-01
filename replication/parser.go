@@ -3,6 +3,7 @@ package replication
 import (
 	"bytes"
 	"encoding/binary"
+	stderrors "errors"
 	"fmt"
 	"hash/crc32"
 	"io"
@@ -155,7 +156,7 @@ func (p *BinlogParser) parseSingleEvent(r io.Reader, onEvent OnEventFunc) (bool,
 	buf := utils.BytesBufferGet()
 	defer utils.BytesBufferPut(buf)
 
-	if n, err = io.CopyN(buf, r, EventHeaderSize); err == io.EOF {
+	if n, err = io.CopyN(buf, r, EventHeaderSize); stderrors.Is(err, io.EOF) {
 		return true, nil
 	} else if err != nil {
 		return false, errors.Errorf("get event header err %v, need %d but got %d", err, EventHeaderSize, n)
@@ -188,7 +189,7 @@ func (p *BinlogParser) parseSingleEvent(r io.Reader, onEvent OnEventFunc) (bool,
 	var e Event
 	e, err = p.parseEvent(h, body, rawData)
 	if err != nil {
-		if err == errMissingTableMapEvent {
+		if stderrors.Is(err, errMissingTableMapEvent) {
 			return false, nil
 		}
 		return false, errors.Trace(err)
@@ -205,7 +206,7 @@ func (p *BinlogParser) ParseReader(r io.Reader, onEvent OnEventFunc) error {
 	for !p.stopProcessing.Load() {
 		done, err := p.parseSingleEvent(r, onEvent)
 		if err != nil {
-			if err == errMissingTableMapEvent {
+			if stderrors.Is(err, errMissingTableMapEvent) {
 				continue
 			}
 			return errors.Trace(err)
@@ -373,7 +374,7 @@ func (p *BinlogParser) parseEvent(h *EventHeader, data []byte, rawData []byte) (
 			}
 			err := p.verifyCrc32Checksum(rawData)
 			if err != nil {
-				return nil, fmt.Errorf("failed checksum for %v, log pos %d: %v", h.EventType, h.LogPos, err)
+				return nil, fmt.Errorf("failed checksum for %v, log pos %d: %w", h.EventType, h.LogPos, err)
 			}
 			data = data[0 : len(data)-BinlogChecksumLength]
 		}
@@ -467,7 +468,7 @@ func (p *BinlogParser) parseEvent(h *EventHeader, data []byte, rawData []byte) (
 		if fde.ChecksumAlgorithm == BINLOG_CHECKSUM_ALG_CRC32 {
 			err := p.verifyCrc32Checksum(rawData)
 			if err != nil {
-				return nil, fmt.Errorf("failed checksum for %v, log pos %d: %v", h.EventType, h.LogPos, err)
+				return nil, fmt.Errorf("failed checksum for %v, log pos %d: %w", h.EventType, h.LogPos, err)
 			}
 		}
 	}

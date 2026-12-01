@@ -2,6 +2,7 @@ package canal
 
 import (
 	"encoding/hex"
+	stderrors "errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -44,10 +45,9 @@ func (h *dumpParseHandler) Data(db string, table string, values []string) error 
 
 	tableInfo, err := h.c.GetTable(db, table)
 	if err != nil {
-		e := errors.Cause(err)
-		if e == ErrExcludedTable ||
-			e == schema.ErrTableNotExist ||
-			e == schema.ErrMissingTableMeta {
+		if stderrors.Is(err, ErrExcludedTable) ||
+			stderrors.Is(err, schema.ErrTableNotExist) ||
+			stderrors.Is(err, schema.ErrMissingTableMeta) {
 			return nil
 		}
 		h.c.cfg.Logger.Error("error getting table information", slog.String("database", db), slog.String("table", table), slog.Any("error", err))
@@ -73,34 +73,34 @@ func (h *dumpParseHandler) Data(db string, table string, values []string) error 
 				}
 
 				if err != nil {
-					return fmt.Errorf("parse row %v at %d error %v, int expected", values, i, err)
+					return fmt.Errorf("parse row %v at %d error %w, int expected", values, i, err)
 				}
 
 				vs[i] = n
 			} else if tableInfo.Columns[i].Type == schema.TYPE_FLOAT {
 				f, err := strconv.ParseFloat(v, 64)
 				if err != nil {
-					return fmt.Errorf("parse row %v at %d error %v, float expected", values, i, err)
+					return fmt.Errorf("parse row %v at %d error %w, float expected", values, i, err)
 				}
 				vs[i] = f
 			} else if tableInfo.Columns[i].Type == schema.TYPE_DECIMAL {
 				if h.c.cfg.UseDecimal {
 					d, err := decimal.NewFromString(v)
 					if err != nil {
-						return fmt.Errorf("parse row %v at %d error %v, decimal expected", values, i, err)
+						return fmt.Errorf("parse row %v at %d error %w, decimal expected", values, i, err)
 					}
 					vs[i] = d
 				} else {
 					f, err := strconv.ParseFloat(v, 64)
 					if err != nil {
-						return fmt.Errorf("parse row %v at %d error %v, float expected", values, i, err)
+						return fmt.Errorf("parse row %v at %d error %w, float expected", values, i, err)
 					}
 					vs[i] = f
 				}
 			} else if strings.HasPrefix(v, "0x") {
 				buf, err := hex.DecodeString(v[2:])
 				if err != nil {
-					return fmt.Errorf("parse row %v at %d error %v, hex literal expected", values, i, err)
+					return fmt.Errorf("parse row %v at %d error %w, hex literal expected", values, i, err)
 				}
 				vs[i] = string(buf)
 			} else {

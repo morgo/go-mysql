@@ -2,6 +2,7 @@ package canal
 
 import (
 	"context"
+	stderrors "errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -246,7 +247,7 @@ func (c *Canal) run() error {
 	}
 
 	if err := c.runSyncBinlog(); err != nil {
-		if errors.Cause(err) != context.Canceled {
+		if !stderrors.Is(err, context.Canceled) {
 			c.cfg.Logger.Error("canal start sync binlog err", slog.Any("error", err))
 			return errors.Trace(err)
 		}

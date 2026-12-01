@@ -2,6 +2,7 @@ package replication
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -65,7 +66,7 @@ func (t *testSyncerSuite) testSync(s *BinlogStreamer) {
 			e, err := s.GetEvent(ctx)
 			cancel()
 
-			if err == context.DeadlineExceeded {
+			if errors.Is(err, context.DeadlineExceeded) {
 				return
 			}
 

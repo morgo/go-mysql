@@ -2,6 +2,7 @@ package canal
 
 import (
 	"context"
+	stderrors "errors"
 	"log/slog"
 	"time"
 
@@ -260,7 +261,7 @@ func parseStmt(stmt ast.StmtNode) (ns []*node) {
 func (c *Canal) updateTable(header *replication.EventHeader, db, table string) (err error) {
 	c.ClearTableCache([]byte(db), []byte(table))
 	c.cfg.Logger.Info("table structure changed, clear table cache", slog.String("database", db), slog.String("table", table))
-	if err = c.eventHandler.OnTableChanged(header, db, table); err != nil && errors.Cause(err) != schema.ErrTableNotExist {
+	if err = c.eventHandler.OnTableChanged(header, db, table); err != nil && !stderrors.Is(err, schema.ErrTableNotExist) {
 		return errors.Trace(err)
 	}
 	return err
@@ -284,13 +285,12 @@ func (c *Canal) handleRowsEvent(e *replication.BinlogEvent) error {
 
 	t, err := c.GetTable(schemaName, tableName)
 	if err != nil {
-		cause := errors.Cause(err)
 		// ignore errors below
-		if cause == ErrExcludedTable || cause == schema.ErrMissingTableMeta {
+		if stderrors.Is(err, ErrExcludedTable) || stderrors.Is(err, schema.ErrMissingTableMeta) {
 			return nil
 		}
 		// Allow handler to decide what to do when table is missing.
-		if cause == schema.ErrTableNotExist {
+		if stderrors.Is(err, schema.ErrTableNotExist) {
 			return c.eventHandler.OnTableNotFound(e.Header, ev)
 		}
 		return err

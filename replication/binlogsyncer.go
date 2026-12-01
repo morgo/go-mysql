@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/binary"
+	stderrors "errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -863,7 +864,7 @@ func (b *BinlogSyncer) onStream(s *BinlogStreamer) {
 				readAhead = nil
 			}
 			b.cfg.Logger.Error(err.Error())
-			if _, fatal := err.(*packetReadPanic); fatal {
+			if fatal := (*packetReadPanic)(nil); stderrors.As(err, &fatal) {
 				s.closeWithError(err)
 				return
 			}

@@ -327,7 +327,7 @@ func (c *Conn) IsValid() bool {
 func (c *Conn) Ping(ctx context.Context) error {
 	defer c.watchCtx(ctx)()
 	if err := c.Conn.Ping(); err != nil {
-		if err == context.DeadlineExceeded || err == context.Canceled {
+		if goErrors.Is(err, context.DeadlineExceeded) || goErrors.Is(err, context.Canceled) {
 			return err
 		}
 		return sqldriver.ErrBadConn

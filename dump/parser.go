@@ -2,6 +2,7 @@ package dump
 
 import (
 	"bufio"
+	stderrors "errors"
 	"fmt"
 	"io"
 	"regexp"
@@ -71,7 +72,7 @@ func Parse(r io.Reader, h ParseHandler, parseBinlogPos bool) error {
 					return errors.Errorf("parse binlog %v err, invalid number", line)
 				}
 
-				if err = h.BinLog(name, pos); err != nil && err != ErrSkip {
+				if err = h.BinLog(name, pos); err != nil && !stderrors.Is(err, ErrSkip) {
 					return errors.Trace(err)
 				}
 
@@ -91,7 +92,7 @@ func Parse(r io.Reader, h ParseHandler, parseBinlogPos bool) error {
 				return errors.Errorf("parse values %v err", line)
 			}
 
-			if err = h.Data(db, table, values); err != nil && err != ErrSkip {
+			if err = h.Data(db, table, values); err != nil && !stderrors.Is(err, ErrSkip) {
 				return errors.Trace(err)
 			}
 		}

@@ -617,12 +617,12 @@ func ErrorEqual(err1, err2 error) bool {
 	e1 := errors.Cause(err1)
 	e2 := errors.Cause(err2)
 
-	if e1 == e2 {
+	if e1 == e2 { //nolint:errorlint // compares the causes themselves, not a sentinel match
 		return true
 	}
 
 	if e1 == nil || e2 == nil {
-		return e1 == e2
+		return false
 	}
 
 	return e1.Error() == e2.Error()
